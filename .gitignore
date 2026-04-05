@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Python
+backend/.venv/
+backend/__pycache__/
+backend/**/*.pyc
+
+# Env
+.env
+*.env.local
+
+# Logs
+*.log

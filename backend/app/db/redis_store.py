@@ -1,0 +1,23 @@
+from __future__ import annotations
+
+from redis import Redis as SyncRedis
+from redis.asyncio import Redis
+
+from app.core.config import settings
+
+_redis_client: Redis | None = None
+_redis_sync_client: SyncRedis | None = None
+
+
+def get_redis_client() -> Redis:
+    global _redis_client
+    if _redis_client is None:
+        _redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+    return _redis_client
+
+
+def get_redis_sync_client() -> SyncRedis:
+    global _redis_sync_client
+    if _redis_sync_client is None:
+        _redis_sync_client = SyncRedis.from_url(settings.redis_url, decode_responses=True)
+    return _redis_sync_client

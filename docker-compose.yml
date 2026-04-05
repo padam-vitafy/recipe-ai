@@ -1,0 +1,39 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    working_dir: /app
+    volumes:
+      - ./backend/app:/app/app
+    env_file: ./backend/.env
+    environment:
+      # Override for Docker networking (different from localhost)
+      - MENUMIND_QDRANT_URL=http://qdrant:6333
+      - MENUMIND_REDIS_URL=redis://redis:6379/0
+    ports:
+      - "8001:8000"
+    depends_on:
+      - qdrant
+      - redis
+
+  frontend:
+    build:
+      context: ./frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    ports:
+      - "6333:6333"
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6379:6379"
