@@ -36,7 +36,7 @@ export default function LoginView({ onLogin, loading, error }) {
               onClick={() => setShowQuickLogin((value) => !value)}
               className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-300 hover:bg-slate-900 transition-colors"
             >
-              Quick Login
+              Quick Login Now
             </button>
 
             {showQuickLogin && (
