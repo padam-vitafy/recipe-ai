@@ -8,7 +8,12 @@ from pypdf import PdfReader
 from app.core.config import settings
 from app.repositories import restaurant_repository
 from app.repositories import vector_repository
-from app.schemas.owner_schema import AnalyticsResponse
+from app.schemas.owner_schema import (
+    AnalyticsResponse,
+    MenuVersionsResponse,
+    OwnerLimitsResponse,
+    OwnerRestaurantsResponse,
+)
 from app.schemas.restaurant_schema import Restaurant
 
 
@@ -147,11 +152,35 @@ def _extract_menu_chunks(text: str) -> list[str]:
     return [chunk for chunk in chunks if chunk.strip()]
 
 
+def _should_enforce_limits(enforce_limits: bool) -> bool:
+    return enforce_limits and settings.owner_free_enabled
+
+
+def _enforce_owner_restaurant_limit(owner_id: str) -> None:
+    count = restaurant_repository.count_restaurants_by_owner(owner_id)
+    if count >= settings.owner_free_max_restaurants:
+        raise ValueError(
+            f"Free tier limit reached: only {settings.owner_free_max_restaurants} restaurant(s) are allowed."
+        )
+
+
+def _enforce_menu_version_limit(restaurant_id: str) -> None:
+    count = restaurant_repository.count_menu_versions(restaurant_id)
+    if count >= settings.owner_free_max_menu_versions:
+        raise ValueError(
+            "Free tier limit reached: only "
+            f"{settings.owner_free_max_menu_versions} menu upload(s) are allowed per restaurant."
+        )
+
+
 def process_upload_menu(
     filename: str | None,
+    owner_id: str,
     name: str,
     accent_color: str,
     file_bytes: bytes,
+    restaurant_id: str | None = None,
+    enforce_limits: bool = True,
 ) -> tuple[str, str, int, bool]:
     if not filename or not filename.lower().endswith(".pdf"):
         raise ValueError("Only PDF files are allowed")
@@ -159,9 +188,19 @@ def process_upload_menu(
     if len(file_bytes) > settings.menu_upload_max_bytes:
         raise ValueError("File too large. Maximum upload size is 2MB.")
 
-    restaurant_id = token_urlsafe(24)
-    restaurant_repository.insert_restaurant(restaurant_id, name, accent_color)
-    restaurant_repository.mark_menu_uploaded(restaurant_id)
+    target_restaurant_id = restaurant_id or token_urlsafe(24)
+    existing = restaurant_repository.get_restaurant_by_id(target_restaurant_id)
+    if _should_enforce_limits(enforce_limits):
+        if existing:
+            _enforce_menu_version_limit(target_restaurant_id)
+        else:
+            _enforce_owner_restaurant_limit(owner_id)
+    if existing:
+        restaurant_repository.update_restaurant(target_restaurant_id, name, accent_color)
+    else:
+        restaurant_repository.insert_restaurant(target_restaurant_id, owner_id, name, accent_color)
+
+    restaurant_repository.mark_menu_uploaded(target_restaurant_id)
 
     text = _extract_pdf_text(file_bytes)
     chunks = _extract_menu_chunks(text)
@@ -171,11 +210,65 @@ def process_upload_menu(
         chunks = chunks[: settings.menu_max_chunks]
 
     indexed_chunks = len([chunk for chunk in chunks if chunk.strip()])
-    vector_repository.insert_menu_chunks(restaurant_id, chunks)
-    restaurant_repository.set_menu_chunk_count(restaurant_id, indexed_chunks)
+    vector_repository.insert_menu_chunks(target_restaurant_id, chunks)
+    restaurant_repository.set_menu_chunk_count(target_restaurant_id, indexed_chunks)
 
     rag_ready = indexed_chunks > 0
-    return restaurant_id, f"/qr/{restaurant_id}", indexed_chunks, rag_ready
+    restaurant_repository.add_menu_version(
+        target_restaurant_id,
+        file_name=filename,
+        indexed_chunks=indexed_chunks,
+        rag_ready=rag_ready,
+        pdf_data=file_bytes,
+    )
+    return target_restaurant_id, f"/qr/{target_restaurant_id}", indexed_chunks, rag_ready
+
+
+def process_create_restaurant(
+    owner_id: str,
+    name: str,
+    accent_color: str,
+    enforce_limits: bool = True,
+) -> Restaurant:
+    if _should_enforce_limits(enforce_limits):
+        _enforce_owner_restaurant_limit(owner_id)
+    restaurant_id = token_urlsafe(24)
+    return restaurant_repository.insert_restaurant(restaurant_id, owner_id, name, accent_color)
+
+
+def process_delete_restaurant(restaurant_id: str) -> bool:
+    deleted = restaurant_repository.delete_restaurant(restaurant_id)
+    if deleted:
+        vector_repository.delete_menu_chunks(restaurant_id)
+    return deleted
+
+
+def process_owner_restaurants(owner_id: str) -> OwnerRestaurantsResponse:
+    restaurants = restaurant_repository.fetch_restaurants_by_owner(owner_id)
+    return OwnerRestaurantsResponse(restaurants=restaurants)
+
+
+def process_all_restaurants() -> OwnerRestaurantsResponse:
+    return OwnerRestaurantsResponse(restaurants=restaurant_repository.fetch_restaurants())
+
+
+def process_owner_menu_versions(restaurant_id: str) -> MenuVersionsResponse:
+    menus = restaurant_repository.get_menu_versions(restaurant_id)
+    return MenuVersionsResponse(restaurant_id=restaurant_id, menus=menus)
+
+
+def process_owner_limits(owner_id: str) -> OwnerLimitsResponse:
+    restaurant_count = restaurant_repository.count_restaurants_by_owner(owner_id)
+    return OwnerLimitsResponse(
+        limits_enabled=settings.owner_free_enabled,
+        max_restaurants=settings.owner_free_max_restaurants,
+        restaurant_count=restaurant_count,
+        max_menu_versions=settings.owner_free_max_menu_versions,
+    )
+
+
+def process_delete_menu_version(restaurant_id: str, menu_id: str) -> bool:
+    return restaurant_repository.delete_menu_version(restaurant_id, menu_id)
 
 
 def process_get_restaurant(restaurant_id: str) -> Restaurant | None:
@@ -201,14 +294,15 @@ def process_analytics(restaurant_id: str) -> AnalyticsResponse | None:
     if not restaurant:
         return None
 
+    top_questions = restaurant_repository.get_top_questions(restaurant_id, limit=10)
+    trending_topics = restaurant_repository.get_trending_topics(restaurant_id, limit=10)
+    qr_scans = restaurant_repository.get_qr_scan_count(restaurant_id)
+
     return AnalyticsResponse(
         total_chats=restaurant.chat_count,
-        top_questions=[
-            "Do you have vegan options?",
-            "What are your spicy dishes?",
-            "Any gluten-free items?",
-        ],
-        trending_topics=["vegan", "spicy", "allergens"],
+        qr_scans=qr_scans,
+        top_questions=top_questions,
+        trending_topics=trending_topics,
     )
 
 
@@ -225,3 +319,7 @@ def process_qr_code(restaurant_id: str) -> bytes | None:
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+def process_record_qr_scan(restaurant_id: str) -> None:
+    restaurant_repository.record_qr_scan(restaurant_id)

@@ -1,7 +1,13 @@
-import { RefreshCw, Send } from 'lucide-react';
+import { RefreshCw, Send, Lock, ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useCustomerChat } from '../../hooks/useCustomerChat';
+
+const DEFAULT_SUGGESTIONS = [
+  'Do you have vegan options?',
+  'What are your house specials?',
+  'Do you offer gluten-free items?',
+];
 
 export default function CustomerView() {
   const { restaurantId } = useParams();
@@ -14,8 +20,17 @@ export default function CustomerView() {
   } = useCustomerChat(restaurantId);
 
   const [input, setInput] = useState('');
+  const [suggestions, setSuggestions] = useState(DEFAULT_SUGGESTIONS);
+  const [isSuspended, setIsSuspended] = useState(false);
   const messagesEndRef = useRef(null);
   const accentColor = restaurantInfo?.accent_color || '#f59e0b';
+
+  // Detect if restaurant is suspended (403 error)
+  useEffect(() => {
+    if (error && error.includes('403')) {
+      setIsSuspended(true);
+    }
+  }, [error]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -24,6 +39,21 @@ export default function CustomerView() {
   const handleSend = async () => {
     if (!input.trim()) return;
     await sendMessage(input);
+    setInput('');
+    // Update suggestions after sending
+    setTimeout(() => {
+      const newSuggestions = [
+        'Tell me about appetizers',
+        'What are your best sellers?',
+        'Do you have daily specials?',
+      ];
+      setSuggestions(newSuggestions);
+    }, 500);
+  };
+
+  const handleSuggestedQuestion = async (question) => {
+    setInput(question);
+    await sendMessage(question);
     setInput('');
   };
 
@@ -61,7 +91,16 @@ export default function CustomerView() {
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-4">
-        {error && (
+        {isSuspended && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-4 flex items-center gap-3">
+            <Lock size={20} className="text-amber-600 flex-shrink-0" />
+            <div>
+              <p className="font-semibold text-amber-900">Restaurant Locked</p>
+              <p className="text-sm text-amber-800 mt-1">This restaurant has been temporarily locked. Please contact the restaurant for more information.</p>
+            </div>
+          </div>
+        )}
+        {error && !isSuspended && (
           <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {error}
           </div>
@@ -95,25 +134,46 @@ export default function CustomerView() {
       </div>
 
       <div className="border-t border-slate-700 bg-slate-800/50 backdrop-blur-sm px-4 sm:px-6 py-4">
-        <div className="flex gap-3">
+        <div className="flex gap-3 mb-4">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
             placeholder="Ask about the menu..."
-            className="flex-1 bg-slate-700/50 border border-slate-600 rounded-full px-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500 text-sm"
+            disabled={isSuspended}
+            className="flex-1 bg-slate-700/50 border border-slate-600 rounded-full px-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
           />
           <button
             onClick={handleSend}
-            disabled={!input.trim() || loading}
-            className="w-10 h-10 rounded-full flex items-center justify-center transition-all disabled:opacity-50"
+            disabled={!input.trim() || loading || isSuspended}
+            className="w-10 h-10 rounded-full flex items-center justify-center transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ backgroundColor: accentColor }}
           >
             <Send size={18} className="text-white" />
           </button>
         </div>
-        <p className="text-xs text-slate-500 mt-2 text-center">Powered by MenuMind</p>
+
+        {!isSuspended && messages.length > 0 && (
+          <div className="mb-3">
+            <p className="text-xs text-slate-400 mb-2 font-medium">Suggested questions:</p>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((suggestion, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleSuggestedQuestion(suggestion)}
+                  disabled={loading}
+                  className="text-xs px-3 py-2 rounded-full border border-slate-600 text-slate-300 hover:bg-slate-700/50 hover:border-slate-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 group"
+                >
+                  {suggestion}
+                  <ArrowRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <p className="text-xs text-slate-500 text-center">Powered by MenuMind</p>
       </div>
 
       <style>{`

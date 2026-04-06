@@ -1,6 +1,7 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.repositories import restaurant_repository
 from app.core.security import decode_access_token
 from app.schemas.auth_schema import UserProfile
 
@@ -40,3 +41,19 @@ def require_roles(*roles: str):
         return user
 
     return _role_guard
+
+
+def ensure_restaurant_access(user: UserProfile, restaurant_id: str) -> None:
+    if restaurant_repository.user_can_access_restaurant(user.id, user.role, restaurant_id):
+        return
+
+    if not restaurant_repository.get_restaurant_by_id(restaurant_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Restaurant not found",
+        )
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You do not have access to this restaurant",
+    )

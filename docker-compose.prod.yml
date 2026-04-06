@@ -7,9 +7,11 @@ services:
     environment:
       - MENUMIND_QDRANT_URL=http://qdrant:6333
       - MENUMIND_REDIS_URL=redis://redis:6379/0
+      - MENUMIND_DATABASE_URL=postgresql+psycopg://menumind:${POSTGRES_PASSWORD:-menumind}@postgres:5432/menumind
     depends_on:
       - qdrant
       - redis
+      - postgres
     restart: unless-stopped
     ports:
       - "8001:8000"
@@ -39,6 +41,17 @@ services:
     volumes:
       - redis_data:/data
 
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: menumind
+      POSTGRES_USER: menumind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-menumind}
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
 volumes:
   qdrant_storage:
   redis_data:
+  postgres_data:

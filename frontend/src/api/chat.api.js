@@ -61,3 +61,8 @@ export async function streamChatMessage(restaurantId, message, onToken) {
 
   return fullText;
 }
+
+export async function recordChatScan(restaurantId) {
+  const response = await apiService.post(API_ROUTES.chat.scan(restaurantId));
+  return response.data;
+}

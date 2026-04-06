@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.controllers import admin_controller
 from app.core.auth import require_roles
-from app.schemas.admin_schema import PlatformStats
+from app.schemas.admin_schema import PlatformStats, RestaurantOwnerRequest, RestaurantResetRequest, RestaurantStatusRequest
 from app.schemas.auth_schema import UserProfile
 from app.schemas.restaurant_schema import Restaurant
 
@@ -33,3 +33,30 @@ async def delete_restaurant(
     _user: UserProfile = Depends(require_roles("admin")),
 ) -> dict[str, str]:
     return await admin_controller.delete_restaurant(restaurant_id)
+
+
+@router.patch("/restaurant/{restaurant_id}/status", response_model=Restaurant)
+async def update_restaurant_status(
+    restaurant_id: str,
+    payload: RestaurantStatusRequest,
+    _user: UserProfile = Depends(require_roles("admin")),
+) -> Restaurant:
+    return await admin_controller.update_restaurant_status(restaurant_id, payload)
+
+
+@router.patch("/restaurant/{restaurant_id}/owner", response_model=Restaurant)
+async def update_restaurant_owner(
+    restaurant_id: str,
+    payload: RestaurantOwnerRequest,
+    _user: UserProfile = Depends(require_roles("admin")),
+) -> Restaurant:
+    return await admin_controller.update_restaurant_owner(restaurant_id, payload)
+
+
+@router.post("/restaurant/{restaurant_id}/reset")
+async def reset_restaurant(
+    restaurant_id: str,
+    payload: RestaurantResetRequest,
+    _user: UserProfile = Depends(require_roles("admin")),
+) -> dict[str, str]:
+    return await admin_controller.reset_restaurant(restaurant_id, payload)

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { getChatInfo, streamChatMessage } from '../api/chat.api';
+import { getChatInfo, recordChatScan, streamChatMessage } from '../api/chat.api';
 
 export const chatQueryKeys = {
   all: ['chat'],
@@ -21,6 +21,15 @@ export function useChatMessageMutation() {
       streamChatMessage(restaurantId, message, onToken),
     onError: (error) => {
       console.error('Send chat message failed:', error);
+    },
+  });
+}
+
+export function useChatScanMutation() {
+  return useMutation({
+    mutationFn: ({ restaurantId }) => recordChatScan(restaurantId),
+    onError: (error) => {
+      console.error('Record scan failed:', error);
     },
   });
 }

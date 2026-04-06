@@ -1,12 +1,59 @@
-import { BarChart3, Building2, Eye, Home, LogOut, Settings, TrendingUp, Wallet } from 'lucide-react';
+import { BarChart3, Building2, Eye, Home, LogOut, Settings, TrendingUp, Wallet, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useAdminData } from '../../hooks/useAdminData';
+import {
+  useResetRestaurantMutation,
+  useUpdateRestaurantOwnerMutation,
+  useUpdateRestaurantStatusMutation,
+} from '../../services/admin.service';
+
+// Reusable Modal Component
+function Modal({ isOpen, title, children, onClose }) {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+      <div className="relative w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-xl">
+        <div className="flex items-center justify-between border-b border-slate-700 px-6 py-4">
+          <h2 className="text-lg font-bold text-white">{title}</h2>
+          <button onClick={onClose} className="text-slate-400 hover:text-white transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+        <div className="p-6">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminView({ onLogout, user }) {
   const fallbackRestaurants = [
-    { id: '1', name: 'Namaste Kitchen', chats: 342, color: '#f59e0b', created: '2025-03-01', status: 'active' },
-    { id: '2', name: 'Spice Route', chats: 156, color: '#ef4444', created: '2025-02-15', status: 'active' },
-    { id: '3', name: 'The Golden Fork', chats: 89, color: '#8b5cf6', created: '2025-02-01', status: 'active' },
+    {
+      id: '1',
+      name: 'Namaste Kitchen',
+      chats: 342,
+      color: '#f59e0b',
+      created: '2025-03-01',
+      status: 'active',
+      owner_id: 'u-owner-1',
+    },
+    {
+      id: '2',
+      name: 'Spice Route',
+      chats: 156,
+      color: '#ef4444',
+      created: '2025-02-15',
+      status: 'active',
+      owner_id: 'u-owner-2',
+    },
+    {
+      id: '3',
+      name: 'The Golden Fork',
+      chats: 89,
+      color: '#8b5cf6',
+      created: '2025-02-01',
+      status: 'active',
+      owner_id: 'u-owner-3',
+    },
   ];
 
   const { restaurants: apiRestaurants, stats, loading } = useAdminData();
@@ -20,8 +67,59 @@ export default function AdminView({ onLogout, user }) {
           color: r.accent_color,
           created: new Date(r.created_at).toLocaleDateString(),
           status: r.status,
+          owner_id: r.owner_id,
         }))
       : fallbackRestaurants;
+
+  const updateStatusMutation = useUpdateRestaurantStatusMutation();
+  const updateOwnerMutation = useUpdateRestaurantOwnerMutation();
+  const resetRestaurantMutation = useResetRestaurantMutation();
+
+  // Modal states
+  const [statusModal, setStatusModal] = useState({ isOpen: false, restaurant: null, nextStatus: null });
+  const [reassignModal, setReassignModal] = useState({ isOpen: false, restaurant: null, newOwner: '' });
+  const [resetModal, setResetModal] = useState({ isOpen: false, restaurant: null });
+
+  const handleToggleStatus = async (restaurant) => {
+    const nextStatus = restaurant.status === 'active' ? 'suspended' : 'active';
+    setStatusModal({ isOpen: true, restaurant, nextStatus });
+  };
+
+  const confirmStatusChange = async () => {
+    if (!statusModal.restaurant) return;
+    await updateStatusMutation.mutateAsync({
+      restaurantId: statusModal.restaurant.id,
+      status: statusModal.nextStatus,
+    });
+    setStatusModal({ isOpen: false, restaurant: null, nextStatus: null });
+  };
+
+  const handleReassignOwner = async (restaurant) => {
+    setReassignModal({ isOpen: true, restaurant, newOwner: restaurant.owner_id || '' });
+  };
+
+  const confirmReassign = async () => {
+    if (!reassignModal.restaurant || !reassignModal.newOwner.trim()) return;
+    await updateOwnerMutation.mutateAsync({
+      restaurantId: reassignModal.restaurant.id,
+      ownerId: reassignModal.newOwner.trim(),
+    });
+    setReassignModal({ isOpen: false, restaurant: null, newOwner: '' });
+  };
+
+  const handleResetRestaurant = async (restaurant) => {
+    setResetModal({ isOpen: true, restaurant });
+  };
+
+  const confirmReset = async () => {
+    if (!resetModal.restaurant) return;
+    await resetRestaurantMutation.mutateAsync({
+      restaurantId: resetModal.restaurant.id,
+      resetMenu: true,
+      resetAnalytics: true,
+    });
+    setResetModal({ isOpen: false, restaurant: null });
+  };
 
   const [activeMenu, setActiveMenu] = useState('overview');
 
@@ -147,14 +245,42 @@ export default function AdminView({ onLogout, user }) {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-400">{r.status}</span>
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-medium ${
+                            r.status === 'active'
+                              ? 'bg-emerald-500/20 text-emerald-400'
+                              : 'bg-rose-500/20 text-rose-300'
+                          }`}
+                        >
+                          {r.status}
+                        </span>
                       </td>
                       <td className="px-6 py-4 text-slate-300">{r.chats}</td>
                       <td className="px-6 py-4 text-slate-500 text-sm">{r.created}</td>
                       <td className="px-6 py-4 text-right">
-                        <button className="text-slate-400 hover:text-slate-200 transition-colors p-2">
-                          <Eye size={16} />
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleToggleStatus(r)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700"
+                          >
+                            {r.status === 'active' ? 'Suspend' : 'Activate'}
+                          </button>
+                          <button
+                            onClick={() => handleReassignOwner(r)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700"
+                          >
+                            Reassign
+                          </button>
+                          <button
+                            onClick={() => handleResetRestaurant(r)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/80 hover:bg-rose-500"
+                          >
+                            Reset
+                          </button>
+                          <button className="text-slate-400 hover:text-slate-200 transition-colors p-2">
+                            <Eye size={16} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -171,6 +297,123 @@ export default function AdminView({ onLogout, user }) {
           </div>
         )}
       </main>
+
+      {/* Status Change Modal */}
+      <Modal
+        isOpen={statusModal.isOpen}
+        title={`Change Restaurant Status`}
+        onClose={() => setStatusModal({ isOpen: false, restaurant: null, nextStatus: null })}
+      >
+        <div className="space-y-4">
+          <p className="text-slate-300">
+            <span className="font-medium">{statusModal.restaurant?.name}</span>
+          </p>
+          <p className="text-sm text-slate-400">
+            Current status: <span className="font-medium capitalize">{statusModal.restaurant?.status}</span>
+          </p>
+          <p className="text-sm text-slate-400">
+            Change to: <span className="font-medium capitalize">{statusModal.nextStatus}</span>
+          </p>
+          {statusModal.nextStatus === 'suspended' && (
+            <div className="mt-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20">
+              <p className="text-xs text-rose-300">⚠️ This restaurant will be immediately locked for customers.</p>
+            </div>
+          )}
+          <div className="flex gap-3 pt-4">
+            <button
+              onClick={() => setStatusModal({ isOpen: false, restaurant: null, nextStatus: null })}
+              className="flex-1 px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 transition-colors font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={confirmStatusChange}
+              className={`flex-1 px-4 py-2 rounded-lg text-white font-medium transition-colors ${
+                statusModal.nextStatus === 'suspended'
+                  ? 'bg-rose-600 hover:bg-rose-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
+            >
+              Confirm Change
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Reassign Owner Modal */}
+      <Modal
+        isOpen={reassignModal.isOpen}
+        title="Reassign Restaurant Owner"
+        onClose={() => setReassignModal({ isOpen: false, restaurant: null, newOwner: '' })}
+      >
+        <div className="space-y-4">
+          <p className="text-slate-300">
+            <span className="font-medium">{reassignModal.restaurant?.name}</span>
+          </p>
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">New Owner ID</label>
+            <input
+              type="text"
+              value={reassignModal.newOwner}
+              onChange={(e) => setReassignModal({ ...reassignModal, newOwner: e.target.value })}
+              placeholder="Enter owner ID (e.g., u-owner-123)"
+              className="w-full px-4 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+          <p className="text-xs text-slate-500">Current owner: <span className="text-slate-400">{reassignModal.restaurant?.owner_id}</span></p>
+          <div className="flex gap-3 pt-4">
+            <button
+              onClick={() => setReassignModal({ isOpen: false, restaurant: null, newOwner: '' })}
+              className="flex-1 px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 transition-colors font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={confirmReassign}
+              disabled={!reassignModal.newOwner.trim()}
+              className="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium transition-colors"
+            >
+              Reassign
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Reset Restaurant Modal */}
+      <Modal
+        isOpen={resetModal.isOpen}
+        title="Reset Restaurant Data"
+        onClose={() => setResetModal({ isOpen: false, restaurant: null })}
+      >
+        <div className="space-y-4">
+          <p className="text-slate-300">
+            <span className="font-medium">{resetModal.restaurant?.name}</span>
+          </p>
+          <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/20">
+            <p className="text-sm text-amber-300 font-medium">⚠️ This action cannot be undone.</p>
+            <p className="text-xs text-amber-200 mt-2">This will permanently:</p>
+            <ul className="text-xs text-amber-200 mt-2 space-y-1 ml-4">
+              <li>• Delete all menu versions</li>
+              <li>• Reset chat analytics to zero</li>
+              <li>• Clear QR scan history</li>
+            </ul>
+          </div>
+          <div className="flex gap-3 pt-4">
+            <button
+              onClick={() => setResetModal({ isOpen: false, restaurant: null })}
+              className="flex-1 px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 transition-colors font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={confirmReset}
+              className="flex-1 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition-colors"
+            >
+              Reset Data
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -85,6 +85,7 @@ Edit `.env.prod` and set:
 
 ```bash
 VITE_API_BASE_URL=http://YOUR_DROPLET_IP:8001
+POSTGRES_PASSWORD=change-me-strong
 ```
 
 Edit `backend/.env` and set real production values, especially:
@@ -115,6 +116,7 @@ curl http://YOUR_DROPLET_IP:8001/health
 ### Notes
 
 - Redis and Qdrant use persistent Docker volumes in production compose.
+- PostgreSQL now runs in the production compose stack with a persistent volume.
 - Frontend API URL is baked at build time from `.env.prod`.
 - After changing `.env.prod`, rebuild frontend with the same deploy command.
 

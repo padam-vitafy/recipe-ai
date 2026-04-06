@@ -8,17 +8,18 @@ from app.db.redis_store import get_redis_client
 from app.repositories import restaurant_repository
 from app.repositories import vector_repository
 from app.schemas.chat_schema import ChatInfo
+from app.schemas.restaurant_schema import Restaurant
 from app.services.llm_service import generate_menu_answer
 
 
-def process_chat_info(restaurant_id: str) -> ChatInfo | None:
+def process_chat_info(restaurant_id: str) -> tuple[Restaurant, ChatInfo] | None:
     restaurant = restaurant_repository.get_restaurant_by_id(restaurant_id)
     if not restaurant:
         return None
 
     indexed_chunks = restaurant_repository.get_menu_chunk_count(restaurant_id)
     rag_ready = restaurant_repository.is_menu_uploaded(restaurant_id) and indexed_chunks > 0
-    return ChatInfo(
+    return restaurant, ChatInfo(
         name=restaurant.name,
         accent_color=restaurant.accent_color,
         rag_ready=rag_ready,
@@ -26,10 +27,21 @@ def process_chat_info(restaurant_id: str) -> ChatInfo | None:
     )
 
 
+def process_record_qr_scan(restaurant_id: str) -> bool:
+    restaurant = restaurant_repository.get_restaurant_by_id(restaurant_id)
+    if not restaurant or restaurant.status != "active":
+        return False
+
+    restaurant_repository.record_qr_scan(restaurant_id)
+    return True
+
+
 async def process_chat_stream(restaurant_id: str, message: str):
     restaurant = restaurant_repository.increment_chat_count(restaurant_id)
     if not restaurant:
         return
+
+    restaurant_repository.record_question(restaurant_id, message)
 
     cache_key = _build_chat_cache_key(restaurant_id, message)
     cached_answer = await _read_cached_answer(cache_key)

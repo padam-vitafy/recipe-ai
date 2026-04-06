@@ -10,11 +10,13 @@ services:
       # Override for Docker networking (different from localhost)
       - MENUMIND_QDRANT_URL=http://qdrant:6333
       - MENUMIND_REDIS_URL=redis://redis:6379/0
+      - MENUMIND_DATABASE_URL=postgresql+psycopg://menumind:menumind@postgres:5432/menumind
     ports:
       - "8001:8000"
     depends_on:
       - qdrant
       - redis
+      - postgres
 
   frontend:
     build:
@@ -37,3 +39,17 @@ services:
     image: redis:7.4-alpine
     ports:
       - "6379:6379"
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: menumind
+      POSTGRES_USER: menumind
+      POSTGRES_PASSWORD: menumind
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

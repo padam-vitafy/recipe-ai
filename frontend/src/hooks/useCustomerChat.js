@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useChatInfoQuery, useChatMessageMutation } from '../services/chat.service';
+import { useChatInfoQuery, useChatMessageMutation, useChatScanMutation } from '../services/chat.service';
 
 export function useCustomerChat(restaurantId) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const chatInfoQuery = useChatInfoQuery(restaurantId);
   const chatMutation = useChatMessageMutation();
+  const scanMutation = useChatScanMutation();
   const restaurantInfo = chatInfoQuery.data || null;
   const error = chatInfoQuery.error?.message || chatMutation.error?.message || null;
 
@@ -23,6 +24,23 @@ export function useCustomerChat(restaurantId) {
       });
     }
   }, [restaurantInfo]);
+
+  useEffect(() => {
+    if (!restaurantId) return;
+    const key = `menumind_scan_${restaurantId}`;
+    if (sessionStorage.getItem(key)) return;
+
+    const recordScan = async () => {
+      try {
+        await scanMutation.mutateAsync({ restaurantId });
+        sessionStorage.setItem(key, '1');
+      } catch (err) {
+        // ignore scan failures
+      }
+    };
+
+    recordScan();
+  }, [restaurantId, scanMutation]);
 
   async function sendMessage(rawText) {
     const text = rawText.trim();

@@ -9,3 +9,5 @@ bcrypt==4.2.0
 qdrant-client==1.13.2
 pypdf==5.4.0
 redis==5.2.1
+SQLAlchemy==2.0.36
+psycopg[binary]==3.2.3

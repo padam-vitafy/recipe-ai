@@ -12,6 +12,7 @@ class MemoryStore:
         self.restaurants: dict[str, Restaurant] = {
             namaste_id: Restaurant(
                 id=namaste_id,
+                owner_id="u-owner-1",
                 name="Namaste Kitchen",
                 accent_color="#f59e0b",
                 chat_count=342,
@@ -19,6 +20,7 @@ class MemoryStore:
             ),
             spice_id: Restaurant(
                 id=spice_id,
+                owner_id="u-owner-1",
                 name="Spice Route",
                 accent_color="#ef4444",
                 chat_count=156,
@@ -26,6 +28,7 @@ class MemoryStore:
             ),
             golden_id: Restaurant(
                 id=golden_id,
+                owner_id="u-owner-1",
                 name="The Golden Fork",
                 accent_color="#8b5cf6",
                 chat_count=89,
@@ -34,6 +37,21 @@ class MemoryStore:
         }
         self.menu_uploaded: set[str] = set()
         self.menu_chunk_counts: dict[str, int] = {
+            namaste_id: 0,
+            spice_id: 0,
+            golden_id: 0,
+        }
+        self.menu_versions: dict[str, list[dict]] = {
+            namaste_id: [],
+            spice_id: [],
+            golden_id: [],
+        }
+        self.question_counts: dict[str, dict[str, int]] = {
+            namaste_id: {},
+            spice_id: {},
+            golden_id: {},
+        }
+        self.qr_scan_counts: dict[str, int] = {
             namaste_id: 0,
             spice_id: 0,
             golden_id: 0,

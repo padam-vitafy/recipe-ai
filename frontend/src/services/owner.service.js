@@ -1,7 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
+  createRestaurant,
+  deleteMenuVersion,
+  deleteRestaurant,
+  getOwnerLimits,
+  getOwnerRestaurants,
   getRestaurant,
   getRestaurantAnalytics,
+  getRestaurantMenus,
   getRestaurantQrUrl,
   updateRestaurant,
   uploadMenu,
@@ -9,8 +15,32 @@ import {
 
 export const ownerQueryKeys = {
   all: ['owner'],
+  restaurants: () => [...ownerQueryKeys.all, 'restaurants'],
   dashboard: (restaurantId) => [...ownerQueryKeys.all, 'dashboard', restaurantId],
+  menus: (restaurantId) => [...ownerQueryKeys.all, 'menus', restaurantId],
 };
+
+export function useOwnerRestaurantsQuery() {
+  return useQuery({
+    queryKey: ownerQueryKeys.restaurants(),
+    queryFn: async () => {
+      const data = await getOwnerRestaurants();
+      return data?.restaurants || [];
+    },
+    staleTime: 30_000,
+  });
+}
+
+export function useOwnerLimitsQuery() {
+  return useQuery({
+    queryKey: [...ownerQueryKeys.all, 'limits'],
+    queryFn: async () => {
+      const data = await getOwnerLimits();
+      return data || null;
+    },
+    staleTime: 30_000,
+  });
+}
 
 export function useOwnerDashboardQuery(restaurantId) {
   return useQuery({
@@ -34,9 +64,19 @@ export function useOwnerDashboardQuery(restaurantId) {
 
 export function useUploadMenuMutation() {
   return useMutation({
-    mutationFn: ({ file, name, accentColor }) => uploadMenu(file, name, accentColor),
+    mutationFn: ({ file, name, accentColor, restaurantId = null }) =>
+      uploadMenu(file, name, accentColor, restaurantId),
     onError: (error) => {
       console.error('Upload menu failed:', error);
+    },
+  });
+}
+
+export function useCreateRestaurantMutation() {
+  return useMutation({
+    mutationFn: ({ name, accentColor }) => createRestaurant(name, accentColor),
+    onError: (error) => {
+      console.error('Create restaurant failed:', error);
     },
   });
 }
@@ -47,6 +87,36 @@ export function useUpdateRestaurantMutation() {
       updateRestaurant(restaurantId, name, accentColor),
     onError: (error) => {
       console.error('Update restaurant failed:', error);
+    },
+  });
+}
+
+export function useRestaurantMenusQuery(restaurantId) {
+  return useQuery({
+    queryKey: ownerQueryKeys.menus(restaurantId),
+    queryFn: async () => {
+      const data = await getRestaurantMenus(restaurantId);
+      return data?.menus || [];
+    },
+    enabled: Boolean(restaurantId),
+    staleTime: 15_000,
+  });
+}
+
+export function useDeleteMenuVersionMutation() {
+  return useMutation({
+    mutationFn: ({ restaurantId, menuId }) => deleteMenuVersion(restaurantId, menuId),
+    onError: (error) => {
+      console.error('Delete menu version failed:', error);
+    },
+  });
+}
+
+export function useDeleteRestaurantMutation() {
+  return useMutation({
+    mutationFn: (restaurantId) => deleteRestaurant(restaurantId),
+    onError: (error) => {
+      console.error('Delete restaurant failed:', error);
     },
   });
 }
