@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useChatInfoQuery, useChatMessageMutation, useChatScanMutation } from '../services/chat.service';
 
 export function useCustomerChat(restaurantId) {
@@ -7,6 +7,7 @@ export function useCustomerChat(restaurantId) {
   const chatInfoQuery = useChatInfoQuery(restaurantId);
   const chatMutation = useChatMessageMutation();
   const scanMutation = useChatScanMutation();
+  const scanInFlightRef = useRef(false);
   const restaurantInfo = chatInfoQuery.data || null;
   const error = chatInfoQuery.error?.message || chatMutation.error?.message || null;
 
@@ -28,19 +29,25 @@ export function useCustomerChat(restaurantId) {
   useEffect(() => {
     if (!restaurantId) return;
     const key = `menumind_scan_${restaurantId}`;
-    if (sessionStorage.getItem(key)) return;
+    if (sessionStorage.getItem(key) || scanInFlightRef.current) return;
 
     const recordScan = async () => {
+      scanInFlightRef.current = true;
+      // Lock early to avoid duplicate calls during rapid re-renders.
+      sessionStorage.setItem(key, 'pending');
       try {
         await scanMutation.mutateAsync({ restaurantId });
         sessionStorage.setItem(key, '1');
       } catch (err) {
+        sessionStorage.removeItem(key);
         // ignore scan failures
+      } finally {
+        scanInFlightRef.current = false;
       }
     };
 
     recordScan();
-  }, [restaurantId, scanMutation]);
+  }, [restaurantId]);
 
   async function sendMessage(rawText) {
     const text = rawText.trim();

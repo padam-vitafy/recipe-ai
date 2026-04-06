@@ -18,5 +18,5 @@ async def chat(restaurant_id: str, payload: ChatRequest, request: Request) -> St
 
 
 @router.post("/chat/{restaurant_id}/scan")
-async def record_scan(restaurant_id: str) -> dict[str, str]:
-    return await chat_controller.record_scan(restaurant_id)
+async def record_scan(restaurant_id: str, request: Request) -> dict[str, str]:
+    return await chat_controller.record_scan(restaurant_id, request)

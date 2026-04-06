@@ -4,6 +4,7 @@ import hashlib
 from redis.exceptions import RedisError
 
 from app.core.config import settings
+from app.db.redis_store import get_redis_sync_client
 from app.db.redis_store import get_redis_client
 from app.repositories import restaurant_repository
 from app.repositories import vector_repository
@@ -27,10 +28,21 @@ def process_chat_info(restaurant_id: str) -> tuple[Restaurant, ChatInfo] | None:
     )
 
 
-def process_record_qr_scan(restaurant_id: str) -> bool:
+def process_record_qr_scan(restaurant_id: str, client_ip: str) -> bool:
     restaurant = restaurant_repository.get_restaurant_by_id(restaurant_id)
     if not restaurant or restaurant.status != "active":
         return False
+
+    redis_client = get_redis_sync_client()
+    dedupe_key = _scan_dedupe_key(restaurant_id, client_ip)
+    try:
+        # Count at most once per visitor per 10 minutes.
+        first_seen = redis_client.set(dedupe_key, "1", ex=600, nx=True)
+        if not first_seen:
+            return True
+    except RedisError:
+        # If Redis is unavailable, continue and count scan to avoid losing events.
+        pass
 
     restaurant_repository.record_qr_scan(restaurant_id)
     return True
@@ -74,6 +86,10 @@ async def process_chat_stream(restaurant_id: str, message: str):
 def _build_chat_cache_key(restaurant_id: str, message: str) -> str:
     digest = hashlib.sha256(f"{restaurant_id}:{message.strip().lower()}".encode("utf-8")).hexdigest()
     return f"cache:chat:{digest}"
+
+
+def _scan_dedupe_key(restaurant_id: str, client_ip: str) -> str:
+    return f"scan:dedupe:{restaurant_id}:{client_ip}"
 
 
 async def _read_cached_answer(cache_key: str) -> str | None:

@@ -32,8 +32,9 @@ async def chat(restaurant_id: str, payload: ChatRequest, request: Request) -> St
     return StreamingResponse(stream, media_type="text/event-stream")
 
 
-async def record_scan(restaurant_id: str) -> dict[str, str]:
-    recorded = chat_service.process_record_qr_scan(restaurant_id)
+async def record_scan(restaurant_id: str, request: Request) -> dict[str, str]:
+    client_ip = request.client.host if request.client else "unknown"
+    recorded = chat_service.process_record_qr_scan(restaurant_id, client_ip)
     if not recorded:
         raise HTTPException(status_code=404, detail="Restaurant not found")
     return {"status": "recorded"}
