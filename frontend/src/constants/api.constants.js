@@ -26,7 +26,7 @@ export const API_ROUTES = {
   },
   chat: {
     info: (restaurantId) => `/chat/${restaurantId}/info`,
-    send: (restaurantId) => `/chat/${restaurantId}`,
-    scan: (restaurantId) => `/chat/${restaurantId}/scan`,
+    send: (restaurantId) => `/api/chat/${restaurantId}`,
+    scan: (restaurantId) => `/api/chat/${restaurantId}/scan`,
   },
 };

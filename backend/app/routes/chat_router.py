@@ -4,7 +4,7 @@ from fastapi.responses import StreamingResponse
 from app.controllers import chat_controller
 from app.schemas.chat_schema import ChatInfo, ChatRequest
 
-router = APIRouter(tags=["chat"])
+router = APIRouter(prefix="/api", tags=["chat"])
 
 
 @router.get("/chat/{restaurant_id}/info", response_model=ChatInfo)
