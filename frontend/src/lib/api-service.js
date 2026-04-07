@@ -6,8 +6,12 @@ function resolveDefaultApiBase() {
     return 'http://localhost:8001';
   }
 
-  const host = window.location.hostname || 'localhost';
-  return `http://${host}:8001`;
+  if (import.meta.env.DEV) {
+    const host = window.location.hostname || 'localhost';
+    return `http://${host}:8001`;
+  }
+
+  return window.location.origin;
 }
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || resolveDefaultApiBase();

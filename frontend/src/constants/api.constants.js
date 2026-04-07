@@ -25,7 +25,7 @@ export const API_ROUTES = {
     downloadMenu: (restaurantId, menuId) => `/owner/restaurants/${restaurantId}/menus/${menuId}/download`,
   },
   chat: {
-    info: (restaurantId) => `/chat/${restaurantId}/info`,
+    info: (restaurantId) => `/api/chat/${restaurantId}/info`,
     send: (restaurantId) => `/api/chat/${restaurantId}`,
     scan: (restaurantId) => `/api/chat/${restaurantId}/scan`,
   },
