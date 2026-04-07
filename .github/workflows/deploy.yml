@@ -41,6 +41,22 @@ jobs:
             docker --version
             docker compose version
 
+            echo "[deploy] checking port 80 listeners before cleanup"
+            sudo ss -ltnp 'sport = :80' || true
+
+            echo "[deploy] stopping any docker containers bound to port 80"
+            for container_id in $(docker ps -q --filter publish=80); do
+              docker stop "$container_id" || true
+            done
+
+            echo "[deploy] stopping common host web services if present"
+            sudo systemctl stop nginx || true
+            sudo systemctl stop apache2 || true
+            sudo systemctl stop caddy || true
+
+            echo "[deploy] re-checking port 80 after cleanup"
+            sudo ss -ltnp 'sport = :80' || true
+
             echo "[deploy] building and starting services"
             docker compose --env-file .env.prod -f docker-compose.prod.yml build --progress plain
             docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
