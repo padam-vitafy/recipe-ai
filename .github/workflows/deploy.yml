@@ -9,6 +9,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Deploy over SSH
@@ -17,8 +18,31 @@ jobs:
           host: ${{ secrets.DO_HOST }}
           username: ${{ secrets.DO_USER }}
           key: ${{ secrets.DO_SSH_KEY }}
+          timeout: 60s
+          command_timeout: 25m
+          script_stop: true
+          debug: true
           script: |
             set -e
+            export DOCKER_BUILDKIT=1
+            export COMPOSE_DOCKER_CLI_BUILD=1
+
+            echo "[deploy] host: $(hostname)"
+            echo "[deploy] cwd before: $(pwd)"
             cd ~/recipe-ai
-            git pull --ff-only origin main
-            docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+            echo "[deploy] repo: $(pwd)"
+
+            echo "[deploy] syncing git"
+            git fetch origin main
+            git reset --hard origin/main
+            git clean -fd
+
+            echo "[deploy] docker versions"
+            docker --version
+            docker compose version
+
+            echo "[deploy] building and starting services"
+            docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build --progress plain
+
+            echo "[deploy] service status"
+            docker compose --env-file .env.prod -f docker-compose.prod.yml ps
