@@ -42,7 +42,8 @@ jobs:
             docker compose version
 
             echo "[deploy] building and starting services"
-            docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build --progress plain
+            docker compose --env-file .env.prod -f docker-compose.prod.yml build --progress plain
+            docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
 
             echo "[deploy] service status"
             docker compose --env-file .env.prod -f docker-compose.prod.yml ps
