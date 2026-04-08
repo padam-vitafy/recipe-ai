@@ -210,8 +210,11 @@ def process_upload_menu(
         chunks = chunks[: settings.menu_max_chunks]
 
     indexed_chunks = len([chunk for chunk in chunks if chunk.strip()])
+    # Replace previous menu context for the restaurant to prevent stale retrieval.
+    vector_repository.delete_menu_chunks(target_restaurant_id)
     vector_repository.insert_menu_chunks(target_restaurant_id, chunks)
     restaurant_repository.set_menu_chunk_count(target_restaurant_id, indexed_chunks)
+    restaurant_repository.clear_chat_cache_for_restaurant(target_restaurant_id)
 
     rag_ready = indexed_chunks > 0
     restaurant_repository.add_menu_version(
@@ -240,6 +243,7 @@ def process_delete_restaurant(restaurant_id: str) -> bool:
     deleted = restaurant_repository.delete_restaurant(restaurant_id)
     if deleted:
         vector_repository.delete_menu_chunks(restaurant_id)
+        restaurant_repository.clear_chat_cache_for_restaurant(restaurant_id)
     return deleted
 
 
@@ -268,7 +272,17 @@ def process_owner_limits(owner_id: str) -> OwnerLimitsResponse:
 
 
 def process_delete_menu_version(restaurant_id: str, menu_id: str) -> bool:
-    return restaurant_repository.delete_menu_version(restaurant_id, menu_id)
+    deleted = restaurant_repository.delete_menu_version(restaurant_id, menu_id)
+    if not deleted:
+        return False
+
+    remaining = restaurant_repository.count_menu_versions(restaurant_id)
+    if remaining == 0:
+        vector_repository.delete_menu_chunks(restaurant_id)
+        restaurant_repository.clear_menu_uploaded(restaurant_id)
+
+    restaurant_repository.clear_chat_cache_for_restaurant(restaurant_id)
+    return True
 
 
 def process_get_restaurant(restaurant_id: str) -> Restaurant | None:
@@ -286,6 +300,8 @@ def process_delete_menu(restaurant_id: str) -> bool:
 
     vector_repository.delete_menu_chunks(restaurant_id)
     restaurant_repository.clear_menu_uploaded(restaurant_id)
+    restaurant_repository.delete_menu_versions(restaurant_id)
+    restaurant_repository.clear_chat_cache_for_restaurant(restaurant_id)
     return True
 
 

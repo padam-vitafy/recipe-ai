@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useRestaurantPortal } from '../../hooks/useRestaurantPortal';
 import { OWNER_NAV_ITEMS } from './constants';
 import { OwnerShell } from './components/OwnerShell';
@@ -10,18 +11,35 @@ import {
   OwnerInsightsPage,
   OwnerMenuManagerPage,
   OwnerQRCodesPage,
-} from './components/OwnerPages';
+} from './components/owner-pages';
 import { useOwnerDerivedMetrics } from './hooks/useOwnerDerivedMetrics';
 import { usePdfViewer } from './hooks/usePdfViewer';
 
 export default function OwnerView({ onLogout }) {
-  const [activePage, setActivePage] = useState('dashboard');
   const [menuUploaded, setMenuUploaded] = useState(false);
   const [restaurantName, setRestaurantName] = useState('My Restaurant');
   const [accentColor, setAccentColor] = useState('#16a34a');
   const [newRestaurantName, setNewRestaurantName] = useState('');
   const [newRestaurantColor, setNewRestaurantColor] = useState('#16a34a');
   const fileInputRef = useRef(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const validPageKeys = new Set(OWNER_NAV_ITEMS.map((item) => item.key));
+  const matchedPage = location.pathname.match(/^\/app\/owner\/([^/]+)\/?$/)?.[1] || null;
+  const activePage = matchedPage && validPageKeys.has(matchedPage) ? matchedPage : 'dashboard';
+
+  useEffect(() => {
+    const onOwnerRoot = location.pathname === '/app' || location.pathname === '/app/' || location.pathname === '/app/owner' || location.pathname === '/app/owner/';
+    const invalidOwnerPage = location.pathname.startsWith('/app/owner/') && !validPageKeys.has(matchedPage || '');
+    if (onOwnerRoot || invalidOwnerPage) {
+      navigate('/app/owner/dashboard', { replace: true });
+    }
+  }, [location.pathname, matchedPage, navigate, validPageKeys]);
+
+  const handleChangePage = (page) => {
+    navigate(`/app/owner/${page}`);
+  };
 
   const {
     restaurantId,
@@ -172,7 +190,7 @@ export default function OwnerView({ onLogout }) {
       />
     );
   } else if (activePage === 'qr') {
-    page = <OwnerQRCodesPage qrCode={qrCode} restaurantName={restaurantName} hourlyHeat={hourlyHeat} />;
+    page = <OwnerQRCodesPage qrCode={qrCode} restaurantName={restaurantName} hourlyHeat={hourlyHeat} menuUploaded={menuUploaded} />;
   } else if (activePage === 'history') {
     page = <OwnerChatHistoryPage />;
   } else {
@@ -184,7 +202,7 @@ export default function OwnerView({ onLogout }) {
       <OwnerShell
         navItems={OWNER_NAV_ITEMS}
         activePage={activePage}
-        onChangePage={setActivePage}
+        onChangePage={handleChangePage}
         restaurantLabel={restaurantLabel}
         ownerRestaurants={ownerRestaurants}
         menuUploaded={menuUploaded}

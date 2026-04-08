@@ -85,7 +85,7 @@ async def process_chat_stream(restaurant_id: str, message: str):
 
 def _build_chat_cache_key(restaurant_id: str, message: str) -> str:
     digest = hashlib.sha256(f"{restaurant_id}:{message.strip().lower()}".encode("utf-8")).hexdigest()
-    return f"cache:chat:{digest}"
+    return f"cache:chat:{restaurant_id}:{digest}"
 
 
 def _scan_dedupe_key(restaurant_id: str, client_ip: str) -> str:

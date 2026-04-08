@@ -113,6 +113,7 @@ def delete_restaurant(restaurant_id: str) -> bool:
             _menu_uploaded_key(restaurant_id),
             _chunk_count_key(restaurant_id),
         )
+        clear_chat_cache_for_restaurant(restaurant_id)
     except RedisError:
         pass
 
@@ -165,8 +166,19 @@ def clear_menu_uploaded(restaurant_id: str) -> None:
     try:
         redis_client.set(_menu_uploaded_key(restaurant_id), "0")
         redis_client.set(_chunk_count_key(restaurant_id), "0")
+        clear_chat_cache_for_restaurant(restaurant_id)
     except RedisError:
         pass
+
+
+def clear_chat_cache_for_restaurant(restaurant_id: str) -> None:
+    redis_client = get_redis_sync_client()
+    try:
+        keys = list(redis_client.scan_iter(match=f"cache:chat:{restaurant_id}:*"))
+        if keys:
+            redis_client.delete(*keys)
+    except RedisError:
+        return
 
 
 def is_menu_uploaded(restaurant_id: str) -> bool:
