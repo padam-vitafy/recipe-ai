@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 from app.controllers import chat_controller
-from app.schemas.chat_schema import ChatInfo, ChatRequest
+from app.schemas.chat_schema import ChatInfo, ChatRequest, FeedbackRequest
 
 router = APIRouter(prefix="/api", tags=["chat"])
 
@@ -20,3 +20,10 @@ async def chat(restaurant_id: str, payload: ChatRequest, request: Request) -> St
 @router.post("/chat/{restaurant_id}/scan")
 async def record_scan(restaurant_id: str, request: Request) -> dict[str, str]:
     return await chat_controller.record_scan(restaurant_id, request)
+
+
+@router.post("/chat/{restaurant_id}/feedback")
+async def submit_feedback(restaurant_id: str, payload: FeedbackRequest) -> dict[str, str]:
+    """Submit feedback for a chat interaction (linked to LangSmith trace via run_id)."""
+    return await chat_controller.submit_feedback(restaurant_id, payload)
+

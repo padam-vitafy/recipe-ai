@@ -12,7 +12,7 @@ from app.schemas.owner_schema import (
     UploadResponse,
 )
 from app.schemas.restaurant_schema import Restaurant
-from app.services import owner_service
+from app.services import normaldocument_service
 
 
 async def upload_menu(
@@ -234,4 +234,24 @@ async def download_menu_pdf(restaurant_id: str, menu_id: str):
     raise HTTPException(
         status_code=404, 
         detail=f"PDF file '{menu_file.file_name}' not available. Menu has been processed ({menu_file.indexed_chunks} chunks indexed)."
+    )
+
+async def upload_document(file: UploadFile, user: UserProfile) -> UploadResponse:
+    try:
+        file_bytes = await file.read()
+        document_id = normaldocument_service.upload_document(
+            file=file,
+            user=user
+        )
+    except ValueError as exc:
+        message = str(exc)
+        if "File too large" in message:
+            raise HTTPException(status_code=413, detail=message) from exc
+        raise HTTPException(status_code=400, detail=message) from exc
+
+    return UploadResponse(
+        id=document_id,
+        qr_url="",
+        indexed_chunks=0,
+        rag_ready=False,
     )

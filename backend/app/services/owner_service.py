@@ -4,6 +4,7 @@ import unicodedata
 
 import qrcode
 from pypdf import PdfReader
+from langsmith import traceable
 
 from app.core.config import settings
 from app.repositories import restaurant_repository
@@ -49,7 +50,9 @@ _MENU_CATEGORY_NAMES = {
 }
 
 
+@traceable(name="extract_pdf_text", tags=["ingestion", "pdf"])
 def _extract_pdf_text(file_bytes: bytes) -> str:
+    """Extract text from PDF file for menu processing."""
     try:
         reader = PdfReader(BytesIO(file_bytes))
         pages = [page.extract_text() or "" for page in reader.pages]
@@ -112,7 +115,13 @@ def _format_menu_record(category: str, title: str, details: list[str]) -> str:
     return f"Category: {category}\nDish: {title}\nDetails: {details_text}"
 
 
+@traceable(name="extract_menu_chunks", tags=["ingestion", "chunking", "rag"])
 def _extract_menu_chunks(text: str) -> list[str]:
+    """Extract and parse menu items from text with intelligent chunking.
+    
+    Parses menu structure (categories, dishes, details) and creates
+    semantic chunks for vector indexing with LangSmith tracing.
+    """
     lines = [_normalize_line(line) for line in text.splitlines()]
     lines = [line for line in lines if line]
 
@@ -173,6 +182,7 @@ def _enforce_menu_version_limit(restaurant_id: str) -> None:
         )
 
 
+@traceable(name="upload_menu", tags=["ingestion", "menu", "rag"])
 def process_upload_menu(
     filename: str | None,
     owner_id: str,
@@ -182,6 +192,14 @@ def process_upload_menu(
     restaurant_id: str | None = None,
     enforce_limits: bool = True,
 ) -> tuple[str, str, int, bool]:
+    """Upload and process menu PDF with full LangSmith tracing.
+    
+    Traces the entire ingestion pipeline:
+    - PDF extraction (latency, page count)
+    - Menu chunking (total chunks created)
+    - Vector indexing (chunks indexed)
+    - Database updates
+    """
     if not filename or not filename.lower().endswith(".pdf"):
         raise ValueError("Only PDF files are allowed")
 
@@ -204,6 +222,7 @@ def process_upload_menu(
 
     text = _extract_pdf_text(file_bytes)
     chunks = _extract_menu_chunks(text)
+    
     if not chunks:
         chunks = _chunk_text(text)
     if len(chunks) > settings.menu_max_chunks:

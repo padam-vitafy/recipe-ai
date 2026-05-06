@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic import BaseModel
 
 
@@ -10,3 +12,10 @@ class ChatInfo(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str
+
+
+class FeedbackRequest(BaseModel):
+    run_id: str
+    rating: int  # 1-5 stars
+    comment: Optional[str] = None
+

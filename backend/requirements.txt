@@ -11,3 +11,7 @@ pypdf==5.4.0
 redis==5.2.1
 SQLAlchemy==2.0.36
 psycopg[binary]==3.2.3
+langchain>=0.1.0
+langchain-openai>=0.1.0
+langchain-google-genai>=4.0.0
+langsmith>=0.1.0

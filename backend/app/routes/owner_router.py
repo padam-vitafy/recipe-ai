@@ -146,3 +146,13 @@ async def download_menu_pdf(
 ) -> Response:
     ensure_restaurant_access(user, restaurant_id)
     return await owner_controller.download_menu_pdf(restaurant_id, menu_id)
+
+
+#upload normal document file pdf
+
+@router.post("/upload/document", response_model=UploadResponse)
+async def upload_document(
+    file: UploadFile = File(...),
+    user: UserProfile = Depends(require_roles("owner", "admin")),
+) -> UploadResponse:
+    return await owner_controller.upload_document(file=file, user=user)

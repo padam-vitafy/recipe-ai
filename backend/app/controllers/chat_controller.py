@@ -1,7 +1,7 @@
 from fastapi import HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from app.schemas.chat_schema import ChatInfo, ChatRequest
+from app.schemas.chat_schema import ChatInfo, ChatRequest, FeedbackRequest
 from app.services import chat_service, rate_limit_service
 
 
@@ -38,3 +38,24 @@ async def record_scan(restaurant_id: str, request: Request) -> dict[str, str]:
     if not recorded:
         raise HTTPException(status_code=404, detail="Restaurant not found")
     return {"status": "recorded"}
+
+
+async def submit_feedback(restaurant_id: str, payload: FeedbackRequest) -> dict[str, str]:
+    """
+    Submit user feedback for a chat interaction.
+    
+    Links feedback to the LangSmith trace via run_id for quality evaluation.
+    
+    Args:
+        restaurant_id: Restaurant ID
+        payload: Feedback with run_id, rating, and optional comment
+    
+    Returns:
+        Success response
+    """
+    try:
+        await chat_service.process_feedback(restaurant_id, payload)
+        return {"status": "feedback recorded"}
+    except Exception as e:
+        print(f"Error recording feedback: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to record feedback")

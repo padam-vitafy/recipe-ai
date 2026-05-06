@@ -29,10 +29,17 @@ Constraints:
 - Never fabricate menu items not present in the retrieved context.
 """
 
-def build_user_prompt(restaurant_name: str, message: str, chunks: list[str]) -> str:
-    if chunks:
+def build_user_prompt(restaurant_name: str, message: str, chunks: list[str] | str) -> str:
+    if isinstance(chunks, str):
+        chunk_list = [chunks.strip()] if chunks.strip() else []
+    else:
+        chunk_list = [chunk.strip() for chunk in chunks if chunk and chunk.strip()]
+
+    chunk_list = chunk_list[:3]
+
+    if chunk_list:
         context_block = "\n".join(
-            f"[Item {i+1}] {chunk}" for i, chunk in enumerate(chunks)
+            f"[Item {i + 1}] {chunk}" for i, chunk in enumerate(chunk_list)
         )
     else:
         context_block = "No menu items found for this query."

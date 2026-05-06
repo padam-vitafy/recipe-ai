@@ -32,6 +32,14 @@ class Settings(BaseModel):
     openai_base_url: str = os.getenv("MENUMIND_OPENAI_BASE_URL", "https://api.openai.com/v1")
     gemini_api_key: str = os.getenv("MENUMIND_GEMINI_API_KEY", "")
     gemini_base_url: str = os.getenv("MENUMIND_GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta")
+    langsmith_enabled: bool = os.getenv("MENUMIND_LANGSMITH_ENABLED", "true").lower() == "true"
+    langsmith_api_key: str = os.getenv("LANGSMITH_API_KEY", "")
+    langsmith_endpoint: str = os.getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com")
+    langsmith_project: str = os.getenv("LANGSMITH_PROJECT", "menumind-rag")
+    langsmith_tracing_sample_rate: float = float(os.getenv("LANGSMITH_TRACING_SAMPLE_RATE", "1.0"))
+
+    class Config:
+        env_file = ".env"
 
 
 settings = Settings()

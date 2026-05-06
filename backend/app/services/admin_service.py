@@ -1,3 +1,4 @@
+from langsmith import traceable
 from app.repositories import restaurant_repository, vector_repository
 from app.schemas.admin_schema import PlatformStats
 from app.schemas.restaurant_schema import Restaurant
@@ -25,7 +26,9 @@ def process_update_restaurant_owner(restaurant_id: str, owner_id: str) -> Restau
     return restaurant_repository.update_restaurant_owner(restaurant_id, owner_id)
 
 
+@traceable(name="reset_restaurant", tags=["admin", "management"])
 def process_reset_restaurant(restaurant_id: str, reset_menu: bool, reset_analytics: bool) -> bool:
+    """Reset restaurant state including menu and analytics with LangSmith tracing."""
     restaurant = restaurant_repository.get_restaurant_by_id(restaurant_id)
     if not restaurant:
         return False
